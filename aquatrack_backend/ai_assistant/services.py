@@ -51,11 +51,11 @@ def build_aquarium_context(aquarium: Aquarium) -> str:
 
 def query_gemini_copilot(aquarium: Aquarium, user_message: str) -> tuple[str, str]:
     api_key = getattr(settings, "GEMINI_API_KEY", "")
-    model_name = getattr(settings, "GEMINI_MODEL", "gemini-4-hydrogen")
+    model_name = getattr(settings, "GEMINI_MODEL", "gemini-2.5-flash")
 
     if not api_key:
         raise RuntimeError(
-            "GEMINI_API_KEY is not configured in aquatrack_backend/.env. Set it on the Django server."
+            "GEMINI_API_KEY is not configured in the server environment variables."
         )
 
     context_block = build_aquarium_context(aquarium)

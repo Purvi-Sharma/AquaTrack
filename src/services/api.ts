@@ -1,7 +1,17 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 
-export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000').replace(/\/+$/, '');
-export const API_PREFIX_URL = API_BASE_URL.endsWith('/api') ? API_BASE_URL : `${API_BASE_URL}/api`;
+const isLocalhostRuntime =
+  typeof window !== 'undefined' &&
+  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+const isLocalDev = import.meta.env.DEV && isLocalhostRuntime;
+const rawApiUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+export const IS_API_CONFIGURED = Boolean(rawApiUrl) || isLocalDev;
+export const API_BASE_URL = rawApiUrl || (isLocalDev ? 'http://127.0.0.1:8000' : '');
+export const API_PREFIX_URL = API_BASE_URL
+  ? API_BASE_URL.endsWith('/api')
+    ? API_BASE_URL
+    : `${API_BASE_URL}/api`
+  : '/api';
 
 // Keep JWT tokens in memory (never localStorage) to prevent XSS token exfiltration
 let accessToken: string | null = null;
@@ -23,7 +33,7 @@ export function clearAuthTokens() {
 
 export const apiClient = axios.create({
   baseURL: API_PREFIX_URL,
-  timeout: 12000,
+  timeout: 45000, // Accommodate free-tier Render Web Service cold starts (~30-45s)
   headers: {
     'Content-Type': 'application/json',
   },
@@ -149,5 +159,5 @@ export const djangoApi = {
   regeneratePassportToken: (aquariumId: string) =>
     apiClient.post(`/aquariums/${aquariumId}/passport/regenerate/`),
   getPublicPassport: (token: string) =>
-    axios.get(`${API_PREFIX_URL}/aquariums/passport/${encodeURIComponent(token)}/`, { timeout: 12000 }),
+    axios.get(`${API_PREFIX_URL}/aquariums/passport/${encodeURIComponent(token)}/`, { timeout: 45000 }),
 };

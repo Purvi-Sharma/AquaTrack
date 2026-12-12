@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, KeyRound, Lock, Mail, User, Waves } from 'lucide-react';
 import { useAquaTrack } from '../context/AquaTrackContext';
-import { API_BASE_URL, API_PREFIX_URL, djangoApi } from '../services/api';
+import { API_BASE_URL, API_PREFIX_URL, djangoApi, IS_API_CONFIGURED } from '../services/api';
 
 type AuthTab = 'login' | 'register' | 'reset';
 
@@ -66,13 +66,17 @@ export function AuthPage() {
     e.preventDefault();
     setError(null);
     setInfo(null);
+    if (!IS_API_CONFIGURED) {
+      setError('Backend API URL is not configured (set VITE_API_BASE_URL) — use Demo Mode to explore without a server.');
+      return;
+    }
     setLoading(true);
     try {
       await djangoApi.requestPasswordReset(email.trim());
       setInfo('If an account exists for that email on your Django server, a reset link has been queued.');
     } catch {
       setError(
-        `Could not reach Django password reset endpoint (${API_PREFIX_URL}/auth/password-reset/). Run aquatrack_backend locally or use Demo Mode.`
+        `Could not reach Django password reset endpoint (${API_PREFIX_URL}/auth/password-reset/). Verify backend deployment or use Demo Mode.`
       );
     } finally {
       setLoading(false);
@@ -103,7 +107,17 @@ export function AuthPage() {
             <span className="font-display text-lg font-bold text-[#F3FAFA]">AquaTrack Account</span>
           </div>
           <p className="text-xs text-[#F3FAFA]/70">
-            Connect to your Python Django JWT backend at <code className="font-mono text-[#75E6DA]">{API_BASE_URL}</code>
+            {IS_API_CONFIGURED ? (
+              <>
+                Connect to your Python Django JWT backend at{' '}
+                <code className="font-mono text-[#75E6DA]">{API_BASE_URL}</code>
+              </>
+            ) : (
+              <>
+                Backend URL not configured (<code className="font-mono text-[#FF927E]">VITE_API_BASE_URL</code>). Use
+                Demo Mode below or configure your Render API URL.
+              </>
+            )}
           </p>
         </div>
 

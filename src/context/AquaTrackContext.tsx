@@ -32,7 +32,7 @@ import {
   getPrimaryParametersForCategory,
   PARAMETER_RANGES_BY_CATEGORY,
 } from '../data/waterChemistry';
-import { clearAuthTokens, djangoApi, setAuthTokens } from '../services/api';
+import { clearAuthTokens, djangoApi, IS_API_CONFIGURED, setAuthTokens } from '../services/api';
 import {
   computeAquariumHealthScore,
   DEFAULT_PASSPORT_PRIVACY,
@@ -349,6 +349,13 @@ export function AquaTrackProvider({ children }: { children: React.ReactNode }) {
 
   const loginWithDjango = useCallback(
     async (username: string, password: string) => {
+      if (!IS_API_CONFIGURED) {
+        return {
+          ok: false,
+          error:
+            'Backend API URL is not configured (set VITE_API_BASE_URL in deployment environment) or use Demo Mode.',
+        };
+      }
       try {
         const res = await djangoApi.login(username, password);
         setAuthTokens(res.data.access, res.data.refresh);
@@ -360,7 +367,7 @@ export function AquaTrackProvider({ children }: { children: React.ReactNode }) {
         const message =
           (err as { response?: { data?: { detail?: string } }; message?: string })?.response?.data
             ?.detail ||
-          'Unable to reach Django API at VITE_API_BASE_URL. Start aquatrack_backend or use Demo Mode.';
+          'Unable to reach Django API at VITE_API_BASE_URL. Verify backend deployment or use Demo Mode.';
         return { ok: false, error: message };
       }
     },
@@ -376,13 +383,20 @@ export function AquaTrackProvider({ children }: { children: React.ReactNode }) {
       last_name: string;
       experience_level: UserProfile['experience_level'];
     }) => {
+      if (!IS_API_CONFIGURED) {
+        return {
+          ok: false,
+          error:
+            'Backend API URL is not configured (set VITE_API_BASE_URL in deployment environment) or use Demo Mode.',
+        };
+      }
       try {
         await djangoApi.register(payload);
         return await loginWithDjango(payload.username, payload.password);
       } catch (err: unknown) {
         const message =
           (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail ||
-          'Registration failed — verify aquatrack_backend is running and username/email are unique.';
+          'Registration failed — verify your Django API is reachable and username/email are unique.';
         return { ok: false, error: message };
       }
     },
@@ -717,7 +731,7 @@ export function AquaTrackProvider({ children }: { children: React.ReactNode }) {
         } catch (err: unknown) {
           const detail =
             (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail ||
-            'Gemini API request through Django failed. Verify GEMINI_API_KEY in aquatrack_backend/.env.';
+            'Gemini API request through Django failed. Verify GEMINI_API_KEY in your backend server environment.';
           const errorReply: AIMessage = {
             id: `ai-e-${Date.now()}`,
             role: 'assistant',
@@ -863,14 +877,16 @@ export function AquaTrackProvider({ children }: { children: React.ReactNode }) {
         };
       }
 
-      // 2. Try Django public read-only endpoint if backend is reachable
-      try {
-        const res = await djangoApi.getPublicPassport(token);
-        if (res.data) {
-          return { ok: true, data: res.data as PublicPassportPayload };
+      // 2. Try Django public read-only endpoint if backend URL is configured
+      if (IS_API_CONFIGURED) {
+        try {
+          const res = await djangoApi.getPublicPassport(token);
+          if (res.data) {
+            return { ok: true, data: res.data as PublicPassportPayload };
+          }
+        } catch {
+          // Fallback cleanly to local demo snapshot registry if backend isn't running
         }
-      } catch {
-        // Fallback cleanly to local demo snapshot registry if backend isn't running
       }
 
       // 3. Check localStorage public snapshot registry for demo mode cross-tab access
