@@ -23,9 +23,6 @@ raw_allowed_hosts = os.getenv("DJANGO_ALLOWED_HOSTS") or os.getenv("DJANGO_ALLOW
     "localhost,127.0.0.1" if DEBUG else ""
 )
 ALLOWED_HOSTS = [h.strip() for h in raw_allowed_hosts.split(",") if h.strip()]
-RENDER_EXTERNAL_HOSTNAME = os.getenv("RENDER_EXTERNAL_HOSTNAME", "").strip()
-if RENDER_EXTERNAL_HOSTNAME and RENDER_EXTERNAL_HOSTNAME not in ALLOWED_HOSTS:
-    ALLOWED_HOSTS.append(RENDER_EXTERNAL_HOSTNAME)
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -88,16 +85,10 @@ TEMPLATES = [
 WSGI_APPLICATION = "aquatrack_backend.wsgi.application"
 ASGI_APPLICATION = "aquatrack_backend.asgi.application"
 
-# Database configuration: Render PostgreSQL via DATABASE_URL, or local PostgreSQL fallback (never SQLite)
+# Database configuration: PostgreSQL via DATABASE_URL, or local PostgreSQL credentials
 DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 DB_CONN_MAX_AGE = int(os.getenv("DB_CONN_MAX_AGE", "60"))
-ssl_require_env = os.getenv("DB_SSL_REQUIRE", "").strip().lower()
-is_external_render_db = ".render.com" in DATABASE_URL and "sslmode=" not in DATABASE_URL
-DB_SSL_REQUIRE = (
-    ssl_require_env == "true"
-    if ssl_require_env in ("true", "false")
-    else is_external_render_db
-)
+DB_SSL_REQUIRE = os.getenv("DB_SSL_REQUIRE", "False").lower() == "true"
 
 if DATABASE_URL:
     DATABASES = {
@@ -188,12 +179,8 @@ CSRF_TRUSTED_ORIGINS = [
 for origin in CORS_ALLOWED_ORIGINS:
     if origin not in CSRF_TRUSTED_ORIGINS and (origin.startswith("https://") or origin.startswith("http://")):
         CSRF_TRUSTED_ORIGINS.append(origin)
-if RENDER_EXTERNAL_HOSTNAME:
-    render_origin = f"https://{RENDER_EXTERNAL_HOSTNAME}"
-    if render_origin not in CSRF_TRUSTED_ORIGINS:
-        CSRF_TRUSTED_ORIGINS.append(render_origin)
 
-# Proxy & production HTTPS security headers (Render terminates TLS at proxy)
+# Proxy & production HTTPS security headers
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 USE_X_FORWARDED_HOST = True
 SECURE_CONTENT_TYPE_NOSNIFF = True

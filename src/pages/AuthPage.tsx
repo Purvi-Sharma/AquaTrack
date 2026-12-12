@@ -115,7 +115,7 @@ export function AuthPage() {
             ) : (
               <>
                 Backend URL not configured (<code className="font-mono text-[#FF927E]">VITE_API_BASE_URL</code>). Use
-                Demo Mode below or configure your Render Web Service URL.
+                Demo Mode below or configure your Django backend URL.
               </>
             )}
           </p>
