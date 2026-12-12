@@ -11,12 +11,18 @@ import {
   WaterTestRecord,
 } from '../types/aquatrack';
 
+import reefShowcaseImg from '../assets/images/reef_tank_showcase_1796997401053.jpg';
+import freshwaterPlantedImg from '../assets/images/freshwater_planted_tank_1796997402143.jpg';
+import saltwaterFowlrImg from '../assets/images/saltwater_fowlr_tank_1796997402703.jpg';
+import journalBeforeImg from '../assets/images/journal_reef_before_1796997402255.jpg';
+import journalAfterImg from '../assets/images/journal_reef_after_1796997407013.jpg';
+
 export const DEMO_IMAGES = {
-  reef: '/src/assets/images/reef_tank_showcase_1796997401053.jpg',
-  freshwater: '/src/assets/images/freshwater_planted_tank_1796997402143.jpg',
-  saltwater: '/src/assets/images/saltwater_fowlr_tank_1796997402703.jpg',
-  journalBefore: '/src/assets/images/journal_reef_before_1796997402255.jpg',
-  journalAfter: '/src/assets/images/journal_reef_after_1796997407013.jpg',
+  reef: reefShowcaseImg,
+  freshwater: freshwaterPlantedImg,
+  saltwater: saltwaterFowlrImg,
+  journalBefore: journalBeforeImg,
+  journalAfter: journalAfterImg,
 };
 
 export const DEMO_USER: UserProfile = {

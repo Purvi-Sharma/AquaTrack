@@ -5,11 +5,8 @@ import {
   ArrowRight,
   Bot,
   CalendarCheck,
-  Database,
   Droplets,
   Fish,
-  Layers,
-  ShieldCheck,
   Sparkles,
 } from 'lucide-react';
 import { AquariumScene3D } from '../components/three/AquariumScene3D';
@@ -85,9 +82,6 @@ export function LandingPage() {
             </a>
             <a href="#biomes" className="hover:text-[#27D6C5] transition-colors whitespace-nowrap shrink-0">
               Biomes
-            </a>
-            <a href="#architecture" className="hover:text-[#27D6C5] transition-colors whitespace-nowrap shrink-0">
-              Architecture
             </a>
           </nav>
 
@@ -349,69 +343,6 @@ export function LandingPage() {
         </div>
       </section>
 
-      {/* Architecture Section */}
-      <section id="architecture" className="py-20 border-t border-[#75E6DA]/10">
-        <div className="max-w-7xl mx-auto px-6">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            <div className="lg:col-span-5 space-y-4">
-              <p className="text-xs font-medium text-[#27D6C5]">Clean Separation of Concerns</p>
-              <h2 className="font-display text-3xl font-bold text-[#F3FAFA]">
-                React + Three.js frontend paired with a complete Python Django 5 backend
-              </h2>
-              <p className="text-sm leading-relaxed text-[#F3FAFA]/76">
-                All backend business logic, PostgreSQL schemas, SimpleJWT token issuance, and Gemini API requests live
-                exclusively in the modular 12-app <code className="font-mono text-[#75E6DA]">aquatrack_backend</code>{' '}
-                Django project.
-              </p>
-            </div>
-            <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="ocean-panel rounded-xl p-5">
-                <Layers className="w-5 h-5 text-[#27D6C5] mb-3" />
-                <h3 className="font-display text-base font-semibold text-[#F3FAFA] mb-1.5">12 Django Apps</h3>
-                <p className="text-xs leading-relaxed text-[#F3FAFA]/72">
-                  Dedicated apps for accounts, aquariums, water_quality, livestock, compatibility, maintenance,
-                  calculators, equipment, expenses, journal, analytics, and ai_assistant.
-                </p>
-              </div>
-              <div className="ocean-panel rounded-xl p-5">
-                <Database className="w-5 h-5 text-[#27D6C5] mb-3" />
-                <h3 className="font-display text-base font-semibold text-[#F3FAFA] mb-1.5">Normalized PostgreSQL</h3>
-                <p className="text-xs leading-relaxed text-[#F3FAFA]/72">
-                  Relational foreign keys, indexes, check constraints, migrations, Django Admin views, and OpenAPI
-                  Swagger documentation via drf-spectacular.
-                </p>
-              </div>
-              <div className="ocean-panel rounded-xl p-5">
-                <ShieldCheck className="w-5 h-5 text-[#27D6C5] mb-3" />
-                <h3 className="font-display text-base font-semibold text-[#F3FAFA] mb-1.5">Isolated User Security</h3>
-                <p className="text-xs leading-relaxed text-[#F3FAFA]/72">
-                  SimpleJWT bearer authentication, per-owner queryset isolation, validated file uploads, and zero API
-                  keys exposed in the React client.
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Quiet Footer */}
-      <footer className="border-t border-[#75E6DA]/12 py-10 bg-[#051522]">
-        <div className="max-w-7xl mx-auto px-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#F3FAFA]/65">
-          <div className="flex items-center gap-3">
-            <span className="font-display text-sm font-semibold text-[#F3FAFA]">AquaTrack</span>
-            <span aria-hidden="true">·</span>
-            <span>3D AI-Powered Aquarium Management Ecosystem</span>
-          </div>
-          <div className="flex items-center gap-6">
-            <button type="button" onClick={handleLaunchDemo} className="hover:text-[#27D6C5] transition-colors">
-              Demo Dashboard
-            </button>
-            <Link to="/auth" className="hover:text-[#27D6C5] transition-colors">
-              Account Sign In
-            </Link>
-          </div>
-        </div>
-      </footer>
     </div>
   );
 }
