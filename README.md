@@ -15,11 +15,13 @@ AquaTrack is a full-stack aquarium intelligence platform for **Freshwater**, **S
 
 Host the entire stack inside **one Railway Project** with three services:
 
-| Service | Root Directory | Config File | Start Command | Healthcheck |
+| Service | Root Directory | Railway Config File | Start Command | Healthcheck |
 | --- | --- | --- | --- | --- |
 | **`Postgres`** | Managed Railway Database | — | Managed PostgreSQL | Built-in |
-| **`aquatrack-backend`** | `aquatrack_backend` | `aquatrack_backend/railway.toml` | `gunicorn aquatrack_backend.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 120` | `/api/health/` |
-| **`aquatrack-frontend`** | `/` (repo root) | `railway.toml` | `npm run start` (`node server.mjs`) | `/healthz` |
+| **`aquatrack-backend`** | `aquatrack_backend` | `/aquatrack_backend/railway.toml` | `gunicorn aquatrack_backend.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 120` | `/api/health/` |
+| **`aquatrack-frontend`** | `/` (repo root) | `/railway.toml` | `node server.mjs` | `/healthz` |
+
+> **Important Monorepo Note:** On `aquatrack-backend`, set both **Root Directory** = `aquatrack_backend` AND **Settings → Config-as-code → Railway Config File** = `/aquatrack_backend/railway.toml` (Railway resolves config file paths from the repository root, not from the service's Root Directory).
 
 ### Required Variables in Railway
 

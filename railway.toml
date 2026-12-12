@@ -1,9 +1,19 @@
 [build]
 builder = "RAILPACK"
-buildCommand = "npm install && npm run build"
+watchPatterns = [
+  "/src/**",
+  "/public/**",
+  "/index.html",
+  "/package.json",
+  "/bun.lock",
+  "/tsconfig.json",
+  "/vite.config.ts",
+  "/server.mjs",
+  "/railway.toml",
+]
 
 [deploy]
-startCommand = "npm run start"
+startCommand = "node server.mjs"
 healthcheckPath = "/healthz"
 healthcheckTimeout = 60
 restartPolicyType = "ON_FAILURE"

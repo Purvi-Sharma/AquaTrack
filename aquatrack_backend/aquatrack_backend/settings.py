@@ -12,7 +12,7 @@ if dotenv_path.exists():
     load_dotenv(dotenv_path, override=False)
 
 DEBUG = os.getenv("DJANGO_DEBUG", "False").lower() == "true"
-IS_COLLECTSTATIC = len(sys.argv) > 1 and sys.argv[1] == "collectstatic"
+IS_COLLECTSTATIC = "collectstatic" in sys.argv
 
 # Never hardcode production secrets; allow ephemeral fallback only in local DEBUG or static collection
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY") or (
