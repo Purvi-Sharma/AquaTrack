@@ -1,4 +1,11 @@
+databases:
+  - name: aquatrack-db
+    databaseName: aquatrack
+    user: aquatrack_user
+    plan: free
+
 services:
+  # 1. Django REST Framework Backend Web Service (Free Plan)
   - type: web
     name: aquatrack-backend
     runtime: python
@@ -14,11 +21,13 @@ services:
         value: "False"
       - key: DJANGO_SECRET_KEY
         generateValue: true
+      - key: DJANGO_ALLOWED_HOST
+        sync: false
       - key: DATABASE_URL
-        sync: false
-      - key: CORS_ALLOWED_ORIGINS
-        sync: false
-      - key: CSRF_TRUSTED_ORIGINS
+        fromDatabase:
+          name: aquatrack-db
+          property: connectionString
+      - key: FRONTEND_URL
         sync: false
       - key: GEMINI_API_KEY
         sync: false
@@ -26,3 +35,20 @@ services:
         value: "gemini-2.5-flash"
       - key: AUTO_SEED_DEMO
         value: "false"
+
+  # 2. React + Vite + Three.js Frontend Static Site (Free)
+  - type: web
+    name: aquatrack-frontend
+    runtime: static
+    buildCommand: npm install && npm run build
+    staticPublishPath: dist
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: VITE_API_HOST
+        fromService:
+          type: web
+          name: aquatrack-backend
+          property: host

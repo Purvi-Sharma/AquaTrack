@@ -4,9 +4,18 @@ const isLocalhostRuntime =
   typeof window !== 'undefined' &&
   (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
 const isLocalDev = import.meta.env.DEV && isLocalhostRuntime;
-const rawApiUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
-export const IS_API_CONFIGURED = Boolean(rawApiUrl) || isLocalDev;
-export const API_BASE_URL = rawApiUrl || (isLocalDev ? 'http://127.0.0.1:8000' : '');
+const envApiRaw = (
+  import.meta.env.VITE_API_BASE_URL ||
+  import.meta.env.VITE_API_HOST ||
+  ''
+)
+  .trim()
+  .replace(/\/+$/, '');
+const normalizedEnvApi =
+  envApiRaw && !/^https?:\/\//i.test(envApiRaw) ? `https://${envApiRaw}` : envApiRaw;
+
+export const IS_API_CONFIGURED = Boolean(normalizedEnvApi) || isLocalDev;
+export const API_BASE_URL = normalizedEnvApi || (isLocalDev ? 'http://127.0.0.1:8000' : '');
 export const API_PREFIX_URL = API_BASE_URL
   ? API_BASE_URL.endsWith('/api')
     ? API_BASE_URL

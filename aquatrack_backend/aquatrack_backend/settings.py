@@ -19,11 +19,10 @@ SECRET_KEY = os.getenv("DJANGO_SECRET_KEY") or (
 if not SECRET_KEY:
     raise RuntimeError("DJANGO_SECRET_KEY environment variable must be set when DEBUG is False.")
 
-ALLOWED_HOSTS = [
-    h.strip()
-    for h in os.getenv("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1" if DEBUG else "").split(",")
-    if h.strip()
-]
+raw_allowed_hosts = os.getenv("DJANGO_ALLOWED_HOSTS") or os.getenv("DJANGO_ALLOWED_HOST") or (
+    "localhost,127.0.0.1" if DEBUG else ""
+)
+ALLOWED_HOSTS = [h.strip() for h in raw_allowed_hosts.split(",") if h.strip()]
 RENDER_EXTERNAL_HOSTNAME = os.getenv("RENDER_EXTERNAL_HOSTNAME", "").strip()
 if RENDER_EXTERNAL_HOSTNAME and RENDER_EXTERNAL_HOSTNAME not in ALLOWED_HOSTS:
     ALLOWED_HOSTS.append(RENDER_EXTERNAL_HOSTNAME)
@@ -89,10 +88,16 @@ TEMPLATES = [
 WSGI_APPLICATION = "aquatrack_backend.wsgi.application"
 ASGI_APPLICATION = "aquatrack_backend.asgi.application"
 
-# Database configuration: Neon PostgreSQL via DATABASE_URL, or local PostgreSQL fallback
+# Database configuration: Render PostgreSQL via DATABASE_URL, or local PostgreSQL fallback (never SQLite)
 DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 DB_CONN_MAX_AGE = int(os.getenv("DB_CONN_MAX_AGE", "60"))
-DB_SSL_REQUIRE = os.getenv("DB_SSL_REQUIRE", "True").lower() == "true"
+ssl_require_env = os.getenv("DB_SSL_REQUIRE", "").strip().lower()
+is_external_render_db = ".render.com" in DATABASE_URL and "sslmode=" not in DATABASE_URL
+DB_SSL_REQUIRE = (
+    ssl_require_env == "true"
+    if ssl_require_env in ("true", "false")
+    else is_external_render_db
+)
 
 if DATABASE_URL:
     DATABASES = {
@@ -150,12 +155,24 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 CORS_ALLOW_ALL_ORIGINS = False
 CORS_ALLOWED_ORIGINS = [
     origin.strip().rstrip("/")
-    for origin in os.getenv("CORS_ALLOWED_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000").split(",")
+    for origin in os.getenv(
+        "CORS_ALLOWED_ORIGINS",
+        "http://localhost:3000,http://127.0.0.1:3000" if DEBUG else "",
+    ).split(",")
     if origin.strip()
 ]
-FRONTEND_URL = os.getenv("FRONTEND_URL", "").strip().rstrip("/")
-if FRONTEND_URL and FRONTEND_URL not in CORS_ALLOWED_ORIGINS:
-    CORS_ALLOWED_ORIGINS.append(FRONTEND_URL)
+
+raw_frontend_url = os.getenv("FRONTEND_URL", "").strip().rstrip("/")
+if raw_frontend_url:
+    FRONTEND_URL = (
+        raw_frontend_url
+        if raw_frontend_url.startswith(("http://", "https://"))
+        else f"https://{raw_frontend_url}"
+    )
+    if FRONTEND_URL not in CORS_ALLOWED_ORIGINS:
+        CORS_ALLOWED_ORIGINS.append(FRONTEND_URL)
+else:
+    FRONTEND_URL = ""
 
 CORS_ALLOWED_ORIGIN_REGEXES = [
     rx.strip()
