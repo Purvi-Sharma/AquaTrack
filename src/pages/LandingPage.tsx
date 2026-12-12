@@ -111,17 +111,16 @@ export function LandingPage() {
               className="lg:col-span-5 space-y-6"
             >
               <p className="text-xs font-medium tracking-wide text-[#75E6DA]">
-                Freshwater · Saltwater · Reef Management Ecosystem
+                Aquarium Intelligence Platform · Digital Twin · Early Warning AI · QR Passport
               </p>
 
               <h1 className="font-display text-4xl sm:text-5xl font-bold tracking-tight leading-[1.08] text-[#F3FAFA]">
-                Precision 3D stewardship for living aquatic ecosystems
+                Precision 3D intelligence for living aquatic ecosystems
               </h1>
 
               <p className="text-base leading-relaxed text-[#F3FAFA]/78 max-w-xl">
-                Visualize your aquariums in interactive WebGL 3D, track category-specific water chemistry, verify
-                species compatibility, and consult a context-aware Gemini Aquarium Copilot powered by a Django and
-                PostgreSQL backend.
+                Operate a live 3D Digital Twin synced to real chemistry, livestock, and equipment records, catch
+                water-quality drift early, test water-change math in a What-If Lab, and share verified QR Passports.
               </p>
 
               <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -130,7 +129,7 @@ export function LandingPage() {
                   onClick={handleLaunchDemo}
                   className="px-6 py-3 rounded-lg bg-[#27D6C5] text-[#061B2B] font-semibold text-sm hover:bg-[#75E6DA] transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0"
                 >
-                  Enter Demo Dashboard
+                  Enter Intelligence Platform
                   <ArrowRight className="w-4 h-4" />
                 </button>
                 <Link
@@ -190,9 +189,9 @@ export function LandingPage() {
       <section id="capabilities" className="py-20 border-t border-[#75E6DA]/10">
         <div className="max-w-7xl mx-auto px-6">
           <div className="max-w-2xl mb-12">
-            <p className="text-xs font-medium text-[#27D6C5] mb-2">Twelve Integrated Modules</p>
+            <p className="text-xs font-medium text-[#27D6C5] mb-2">Aquarium Intelligence Architecture</p>
             <h2 className="font-display text-3xl sm:text-4xl font-bold text-[#F3FAFA]">
-              Built for real water chemistry, livestock welfare, and long-term reef stability
+              Built for real water chemistry, predictive early warnings, and verifiable tank stewardship
             </h2>
           </div>
 
@@ -204,12 +203,12 @@ export function LandingPage() {
                   <Droplets className="w-5 h-5" />
                 </div>
                 <h3 className="font-display text-xl font-semibold text-[#F3FAFA] mb-2">
-                  01. Category-Specific Water Quality Intelligence
+                  01. Interactive 3D Aquarium Digital Twin
                 </h3>
                 <p className="text-sm leading-relaxed text-[#F3FAFA]/76 max-w-xl">
-                  Track pH, temperature, ammonia, nitrite, nitrate, salinity, alkalinity, calcium, magnesium, and
-                  phosphate with dedicated reference bands for Freshwater, Saltwater, and Reef systems. Spot missing
-                  parameters and parameter drift before stress appears.
+                  Synced directly to your aquarium&apos;s real livestock, hardware, maintenance, and water test logs.
+                  Inspect transparent 0–100 health score deductions and toggle an isolated What-If simulation overlay
+                  to preview nutrient, alkalinity, and thermal impacts in 3D.
                 </p>
               </div>
               <div className="mt-6 pt-5 border-t border-[#75E6DA]/10 grid grid-cols-3 gap-4 text-xs">
@@ -228,50 +227,50 @@ export function LandingPage() {
               </div>
             </div>
 
-            {/* Feature 2: AI Copilot */}
+            {/* Feature 2: Early Warning & AI Copilot */}
             <div className="md:col-span-2 ocean-panel rounded-xl p-7 flex flex-col justify-between">
               <div>
                 <div className="w-10 h-10 rounded-lg bg-[#FF927E]/15 border border-[#FF927E]/30 flex items-center justify-center text-[#FF927E] mb-5">
                   <Bot className="w-5 h-5" />
                 </div>
                 <h3 className="font-display text-xl font-semibold text-[#F3FAFA] mb-2">
-                  02. Gemini Aquarium Copilot
+                  02. Early Warning AI & Copilot
                 </h3>
                 <p className="text-sm leading-relaxed text-[#F3FAFA]/76">
-                  Server-side Python Gemini integration reads your selected tank&apos;s historical water tests,
-                  livestock, and equipment to explain readings and draft checklists without fabricating numbers.
+                  Detects threshold breaches, step volatility, and multi-test linear drift across pH, ammonia, nitrite,
+                  nitrate, and temperature—enforcing confidence indicators and strict data availability guardrails.
                 </p>
               </div>
               <p className="text-xs text-[#75E6DA]/80 mt-6">
-                Server-side key isolation · Safe husbandry guardrails
+                Server-side Gemini · Zero fabricated sensors
               </p>
             </div>
 
-            {/* Feature 3: Species Compatibility */}
+            {/* Feature 3: Smart What-If Lab */}
             <div className="md:col-span-2 ocean-panel rounded-xl p-7">
               <div className="w-10 h-10 rounded-lg bg-[#087F8C]/25 border border-[#27D6C5]/25 flex items-center justify-center text-[#27D6C5] mb-5">
                 <Fish className="w-5 h-5" />
               </div>
               <h3 className="font-display text-xl font-semibold text-[#F3FAFA] mb-2">
-                03. Species Compatibility Matrix
+                03. Smart What-If Lab & Compatibility
               </h3>
               <p className="text-sm leading-relaxed text-[#F3FAFA]/76">
-                Compare temperature, pH, salinity, habitat zone, reef safety, and documented aggression conflicts with
-                cited reference sources.
+                Simulate water-change percentages, net rock displacement volume, salt mix mass, and before-vs-after
+                chemistry with explicit equations alongside species conflict checks.
               </p>
             </div>
 
-            {/* Feature 4: Maintenance & Equipment */}
+            {/* Feature 4: Aquarium Passport */}
             <div className="md:col-span-2 ocean-panel rounded-xl p-7">
               <div className="w-10 h-10 rounded-lg bg-[#087F8C]/25 border border-[#27D6C5]/25 flex items-center justify-center text-[#27D6C5] mb-5">
                 <CalendarCheck className="w-5 h-5" />
               </div>
               <h3 className="font-display text-xl font-semibold text-[#F3FAFA] mb-2">
-                04. Maintenance, Gear & Calculators
+                04. Scannable Aquarium Passport
               </h3>
               <p className="text-sm leading-relaxed text-[#F3FAFA]/76">
-                Recurring water changes, overdue reminders, warranty tracking, plus volume, salinity, and stocking
-                calculators with formula breakdowns.
+                Generate a unique QR identity per aquarium with granular owner privacy toggles and a read-only public
+                profile covering specs, livestock, water history, and care logs.
               </p>
             </div>
 

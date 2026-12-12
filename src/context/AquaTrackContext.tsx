@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import {
   AIMessage,
   Aquarium,
@@ -9,6 +9,8 @@ import {
   LivestockItem,
   MaintenanceHistoryLog,
   MaintenanceTask,
+  PassportPrivacySettings,
+  PublicPassportPayload,
   UserProfile,
   WaterTestRecord,
 } from '../types/aquatrack';
@@ -31,6 +33,65 @@ import {
   PARAMETER_RANGES_BY_CATEGORY,
 } from '../data/waterChemistry';
 import { clearAuthTokens, djangoApi, setAuthTokens } from '../services/api';
+import {
+  computeAquariumHealthScore,
+  DEFAULT_PASSPORT_PRIVACY,
+  sortWaterTestsAsc,
+} from '../utils/aquariumIntelligence';
+
+const PASSPORT_STORAGE_KEY = 'aquatrack_public_passports_v1';
+
+function buildPublicPassportSnapshot(
+  tank: Aquarium,
+  tests: WaterTestRecord[],
+  tankLivestock: LivestockItem[],
+  tankHistory: MaintenanceHistoryLog[],
+  tankTasks: MaintenanceTask[],
+  tankEquipment: EquipmentItem[],
+  owner: UserProfile | null
+): PublicPassportPayload {
+  const privacy = tank.passport_privacy ?? DEFAULT_PASSPORT_PRIVACY;
+  const sortedTests = sortWaterTestsAsc(tests);
+  const health = computeAquariumHealthScore(tank, sortedTests, tankLivestock, tankTasks, tankEquipment);
+
+  return {
+    passport_token: tank.passport_token || `aqp-${tank.id}`,
+    aquarium: {
+      id: tank.id,
+      name: tank.name,
+      category: tank.category,
+      length_cm: tank.length_cm,
+      width_cm: tank.width_cm,
+      height_cm: tank.height_cm,
+      volume_liters: tank.volume_liters,
+      setup_date: tank.setup_date,
+      description: tank.description,
+      photo_url: tank.photo_url,
+      is_demo: tank.is_demo,
+      ...(privacy.show_location ? { location: tank.location } : {}),
+      ...(privacy.show_owner_name && owner
+        ? { owner_display_name: `${owner.first_name} ${owner.last_name}`.trim() || owner.username }
+        : {}),
+    },
+    privacy,
+    health,
+    water_tests: privacy.show_water_history ? sortedTests : [],
+    livestock: privacy.show_livestock ? tankLivestock : [],
+    maintenance_history: privacy.show_maintenance ? tankHistory : [],
+    equipment: privacy.show_equipment ? tankEquipment : [],
+    generated_at: new Date().toISOString(),
+  };
+}
+
+function generateClientPassportToken(tankName: string): string {
+  const slug = tankName
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)/g, '')
+    .slice(0, 18);
+  const rand = Math.random().toString(36).slice(2, 8);
+  return `aqp-${slug || 'tank'}-${rand}`;
+}
 
 export type SessionMode = 'unauthenticated' | 'demo' | 'django_live';
 
@@ -95,6 +156,11 @@ interface AquaTrackContextValue {
   sendAIMessage: (aquariumId: string, prompt: string) => Promise<void>;
   markNotificationRead: (id: string) => void;
   showToast: (text: string, tone?: 'info' | 'success' | 'warning') => void;
+
+  // Aquarium Passport actions
+  updatePassportPrivacy: (aquariumId: string, patch: Partial<PassportPrivacySettings>) => Promise<void>;
+  regeneratePassportToken: (aquariumId: string) => Promise<string>;
+  getPublicPassportSnapshot: (token: string) => Promise<{ ok: boolean; data?: PublicPassportPayload; privateOrMissing?: boolean }>;
 }
 
 const AquaTrackContext = createContext<AquaTrackContextValue | null>(null);
@@ -360,6 +426,8 @@ export function AquaTrackProvider({ children }: { children: React.ReactNode }) {
       const created: Aquarium = {
         ...tank,
         id: `demo-tank-${Date.now()}`,
+        passport_token: tank.passport_token || generateClientPassportToken(tank.name),
+        passport_privacy: tank.passport_privacy || { ...DEFAULT_PASSPORT_PRIVACY },
         is_demo: true,
         created_at: now,
         updated_at: now,
@@ -691,6 +759,159 @@ export function AquaTrackProvider({ children }: { children: React.ReactNode }) {
     setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
   }, []);
 
+  // Keep demo public passport snapshots synchronized in localStorage so /passport/:token works across tabs/direct URLs
+  useEffect(() => {
+    if (mode !== 'demo') return;
+    try {
+      const registry: Record<string, PublicPassportPayload> = {};
+      for (const tank of aquariums) {
+        const token = tank.passport_token || `aqp-${tank.id}`;
+        const tankTests = waterTests.filter((w) => w.aquarium_id === tank.id);
+        const tankLivestock = livestock.filter((l) => l.aquarium_id === tank.id);
+        const tankHistory = maintenanceHistory.filter((h) => h.aquarium_id === tank.id);
+        const tankTasks = maintenanceTasks.filter((t) => t.aquarium_id === tank.id);
+        const tankEquipment = equipment.filter((e) => e.aquarium_id === tank.id);
+        registry[token] = buildPublicPassportSnapshot(
+          tank,
+          tankTests,
+          tankLivestock,
+          tankHistory,
+          tankTasks,
+          tankEquipment,
+          user
+        );
+      }
+      window.localStorage.setItem(PASSPORT_STORAGE_KEY, JSON.stringify(registry));
+    } catch {
+      // Ignore storage quota issues in restricted browsers
+    }
+  }, [aquariums, equipment, livestock, maintenanceHistory, maintenanceTasks, mode, user, waterTests]);
+
+  const updatePassportPrivacy = useCallback(
+    async (aquariumId: string, patch: Partial<PassportPrivacySettings>) => {
+      const target = aquariums.find((a) => a.id === aquariumId);
+      const nextPrivacy: PassportPrivacySettings = {
+        ...(target?.passport_privacy ?? DEFAULT_PASSPORT_PRIVACY),
+        ...patch,
+      };
+      if (mode === 'django_live') {
+        await djangoApi.updatePassportSettings(aquariumId, {
+          is_public_passport: nextPrivacy.is_public,
+          passport_privacy: nextPrivacy,
+        });
+      }
+      setAquariums((prev) =>
+        prev.map((a) =>
+          a.id === aquariumId
+            ? {
+                ...a,
+                passport_token: a.passport_token || generateClientPassportToken(a.name),
+                passport_privacy: nextPrivacy,
+                updated_at: new Date().toISOString(),
+              }
+            : a
+        )
+      );
+      showToast('Passport privacy preferences updated.', 'success');
+    },
+    [aquariums, mode, showToast]
+  );
+
+  const regeneratePassportToken = useCallback(
+    async (aquariumId: string): Promise<string> => {
+      const target = aquariums.find((a) => a.id === aquariumId);
+      let nextToken = generateClientPassportToken(target?.name ?? 'tank');
+      if (mode === 'django_live') {
+        const res = await djangoApi.regeneratePassportToken(aquariumId);
+        nextToken = res.data.passport_token;
+      }
+      setAquariums((prev) =>
+        prev.map((a) =>
+          a.id === aquariumId
+            ? { ...a, passport_token: nextToken, updated_at: new Date().toISOString() }
+            : a
+        )
+      );
+      showToast('Generated new QR share token. Previous link invalidated.', 'info');
+      return nextToken;
+    },
+    [aquariums, mode, showToast]
+  );
+
+  const getPublicPassportSnapshot = useCallback(
+    async (
+      token: string
+    ): Promise<{ ok: boolean; data?: PublicPassportPayload; privateOrMissing?: boolean }> => {
+      // 1. Check active in-memory aquariums first if token matches current session
+      const activeTank = aquariums.find((a) => (a.passport_token || `aqp-${a.id}`) === token);
+      if (activeTank) {
+        const privacy = activeTank.passport_privacy ?? DEFAULT_PASSPORT_PRIVACY;
+        if (!privacy.is_public) {
+          return { ok: false, privateOrMissing: true };
+        }
+        return {
+          ok: true,
+          data: buildPublicPassportSnapshot(
+            activeTank,
+            waterTests.filter((w) => w.aquarium_id === activeTank.id),
+            livestock.filter((l) => l.aquarium_id === activeTank.id),
+            maintenanceHistory.filter((h) => h.aquarium_id === activeTank.id),
+            maintenanceTasks.filter((t) => t.aquarium_id === activeTank.id),
+            equipment.filter((e) => e.aquarium_id === activeTank.id),
+            user
+          ),
+        };
+      }
+
+      // 2. Try Django public read-only endpoint if backend is reachable
+      try {
+        const res = await djangoApi.getPublicPassport(token);
+        if (res.data) {
+          return { ok: true, data: res.data as PublicPassportPayload };
+        }
+      } catch {
+        // Fallback cleanly to local demo snapshot registry if backend isn't running
+      }
+
+      // 3. Check localStorage public snapshot registry for demo mode cross-tab access
+      try {
+        const raw = window.localStorage.getItem(PASSPORT_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw) as Record<string, PublicPassportPayload>;
+          const found = parsed[token];
+          if (found) {
+            if (!found.privacy.is_public) {
+              return { ok: false, privateOrMissing: true };
+            }
+            return { ok: true, data: found };
+          }
+        }
+      } catch {
+        // Ignore storage read errors
+      }
+
+      // 4. Built-in demo aquariums fallback for direct cold-load URLs
+      const demoTank = DEMO_AQUARIUMS.find((a) => a.passport_token === token);
+      if (demoTank) {
+        return {
+          ok: true,
+          data: buildPublicPassportSnapshot(
+            demoTank,
+            DEMO_WATER_TESTS.filter((w) => w.aquarium_id === demoTank.id),
+            DEMO_LIVESTOCK.filter((l) => l.aquarium_id === demoTank.id),
+            DEMO_MAINTENANCE_HISTORY.filter((h) => h.aquarium_id === demoTank.id),
+            DEMO_MAINTENANCE_TASKS.filter((t) => t.aquarium_id === demoTank.id),
+            DEMO_EQUIPMENT.filter((e) => e.aquarium_id === demoTank.id),
+            DEMO_USER
+          ),
+        };
+      }
+
+      return { ok: false, privateOrMissing: true };
+    },
+    [aquariums, equipment, livestock, maintenanceHistory, maintenanceTasks, user, waterTests]
+  );
+
   const selectedAquarium = useMemo(
     () => aquariums.find((a) => a.id === selectedAquariumId) ?? aquariums[0] ?? null,
     [aquariums, selectedAquariumId]
@@ -744,6 +965,9 @@ export function AquaTrackProvider({ children }: { children: React.ReactNode }) {
         sendAIMessage,
         markNotificationRead,
         showToast,
+        updatePassportPrivacy,
+        regeneratePassportToken,
+        getPublicPassportSnapshot,
       }}
     >
       {children}

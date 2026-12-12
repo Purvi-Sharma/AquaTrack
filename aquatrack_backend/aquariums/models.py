@@ -1,6 +1,23 @@
+import secrets
 from django.contrib.auth.models import User
 from django.core.validators import MinValueValidator
 from django.db import models
+
+
+def generate_passport_token():
+    return f"aqp-{secrets.token_urlsafe(9).lower()}"
+
+
+def default_passport_privacy():
+    return {
+        "is_public": True,
+        "show_water_history": True,
+        "show_livestock": True,
+        "show_maintenance": True,
+        "show_equipment": True,
+        "show_owner_name": False,
+        "show_location": False,
+    }
 
 
 class Aquarium(models.Model):
@@ -20,6 +37,14 @@ class Aquarium(models.Model):
     setup_date = models.DateField()
     location = models.CharField(max_length=120, blank=True)
     description = models.TextField(blank=True)
+    passport_token = models.SlugField(
+        max_length=64,
+        unique=True,
+        default=generate_passport_token,
+        db_index=True,
+    )
+    is_public_passport = models.BooleanField(default=True, db_index=True)
+    passport_privacy = models.JSONField(default=default_passport_privacy)
     is_demo = models.BooleanField(default=False, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

@@ -137,4 +137,17 @@ export const djangoApi = {
   // Module 12: Analytics
   getAnalyticsSummary: (aquariumId?: string) =>
     apiClient.get('/analytics/summary/', { params: aquariumId ? { aquarium: aquariumId } : {} }),
+
+  // Intelligence Suite: Digital Twin, Early Warnings, What-If Lab, Aquarium Passport
+  getDigitalTwin: (aquariumId: string) => apiClient.get(`/aquariums/${aquariumId}/digital-twin/`),
+  getEarlyWarnings: (aquariumId: string) =>
+    apiClient.get('/water-quality/early-warnings/', { params: { aquarium: aquariumId } }),
+  runWhatIfSimulation: (payload: Record<string, unknown>) =>
+    apiClient.post('/calculators/what-if/', payload),
+  updatePassportSettings: (aquariumId: string, payload: Record<string, unknown>) =>
+    apiClient.patch(`/aquariums/${aquariumId}/passport/`, payload),
+  regeneratePassportToken: (aquariumId: string) =>
+    apiClient.post(`/aquariums/${aquariumId}/passport/regenerate/`),
+  getPublicPassport: (token: string) =>
+    axios.get(`${API_PREFIX_URL}/aquariums/passport/${encodeURIComponent(token)}/`, { timeout: 12000 }),
 };

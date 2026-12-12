@@ -18,6 +18,11 @@ import { ExpensesPage } from './pages/ExpensesPage';
 import { JournalPage } from './pages/JournalPage';
 import { AnalyticsPage } from './pages/AnalyticsPage';
 import { ProfilePage } from './pages/ProfilePage';
+import { DigitalTwinPage } from './pages/DigitalTwinPage';
+import { EarlyWarningPage } from './pages/EarlyWarningPage';
+import { WhatIfLabPage } from './pages/WhatIfLabPage';
+import { PassportManagePage } from './pages/PassportManagePage';
+import { PublicPassportPage } from './pages/PublicPassportPage';
 
 function ProtectedAppRoute({ children }: { children: React.ReactNode }) {
   const { mode } = useAquaTrack();
@@ -34,6 +39,7 @@ export default function App() {
         <Routes>
           <Route path="/" element={<LandingPage />} />
           <Route path="/auth" element={<AuthPage />} />
+          <Route path="/passport/:token" element={<PublicPassportPage />} />
 
           <Route
             path="/app"
@@ -45,6 +51,10 @@ export default function App() {
           >
             <Route index element={<Navigate to="dashboard" replace />} />
             <Route path="dashboard" element={<DashboardPage />} />
+            <Route path="digital-twin" element={<DigitalTwinPage />} />
+            <Route path="early-warning" element={<EarlyWarningPage />} />
+            <Route path="what-if-lab" element={<WhatIfLabPage />} />
+            <Route path="passport" element={<PassportManagePage />} />
             <Route path="aquariums" element={<AquariumsPage />} />
             <Route path="aquariums/:id" element={<AquariumDetailPage />} />
             <Route path="water-quality" element={<WaterQualityPage />} />

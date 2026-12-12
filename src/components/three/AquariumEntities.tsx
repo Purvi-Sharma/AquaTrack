@@ -1,7 +1,13 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { AquariumCategory, Selected3DObject } from '../../types/aquatrack';
+import {
+  AquariumCategory,
+  EquipmentItem,
+  LivestockItem,
+  Selected3DObject,
+  TwinConditionState,
+} from '../../types/aquatrack';
 import { createFishPatternTexture, createRockTexture } from './webglUtils';
 
 const _dummy = new THREE.Object3D();
@@ -214,6 +220,7 @@ export function BranchingCoralCluster({
   color,
   tipColor,
   scale = 1,
+  tipGlowIntensity = 0.45,
   selectedId,
   onSelect,
 }: {
@@ -225,6 +232,7 @@ export function BranchingCoralCluster({
   color: string;
   tipColor: string;
   scale?: number;
+  tipGlowIntensity?: number;
   selectedId: string | null;
   onSelect: (obj: Selected3DObject) => void;
 }) {
@@ -294,7 +302,7 @@ export function BranchingCoralCluster({
             <meshStandardMaterial
               color={tipColor}
               emissive={tipColor}
-              emissiveIntensity={0.45}
+              emissiveIntensity={tipGlowIntensity}
               roughness={0.4}
             />
           </mesh>
@@ -308,15 +316,42 @@ export function AquascapeBiome({
   category,
   selectedId,
   onSelect,
+  conditionState,
+  livestockItems,
 }: {
   category: AquariumCategory;
   selectedId: string | null;
   onSelect: (obj: Selected3DObject) => void;
+  conditionState?: TwinConditionState;
+  livestockItems?: LivestockItem[];
 }) {
   const rockTex = useMemo(() => createRockTexture(category), [category]);
   useEffect(() => {
     return () => rockTex.dispose();
   }, [rockTex]);
+
+  const plantColor = useMemo(() => {
+    if (!conditionState) return '#279b68';
+    if (conditionState.nutrientLoadIndex > 0.58) return '#3b8c4e';
+    if (conditionState.thermalStress === 'warm') return '#34995d';
+    return '#279b68';
+  }, [conditionState]);
+
+  const coralTipGlow = useMemo(() => {
+    if (!conditionState) return 0.45;
+    if (conditionState.alkalinityStress === 'low') return 0.16;
+    if (conditionState.alkalinityStress === 'high') return 0.68;
+    return 0.52;
+  }, [conditionState]);
+
+  const plantItems = useMemo(
+    () => (livestockItems ?? []).filter((l) => l.livestock_type === 'plant'),
+    [livestockItems]
+  );
+  const coralItems = useMemo(
+    () => (livestockItems ?? []).filter((l) => l.livestock_type === 'coral'),
+    [livestockItems]
+  );
 
   // Swaying freshwater stem plants via InstancedMesh
   const plantRef = useRef<THREE.InstancedMesh>(null);
@@ -356,6 +391,7 @@ export function AquascapeBiome({
   });
 
   if (category === 'freshwater') {
+    const primaryPlant = plantItems[0];
     return (
       <group>
         {/* Sculpted river boulders */}
@@ -401,21 +437,26 @@ export function AquascapeBiome({
             e.stopPropagation();
             onSelect({
               id: 'plant-stem-forest',
-              name: 'Rotala & Vallisneria Stem Grove',
+              name: primaryPlant ? primaryPlant.common_name : 'Rotala & Vallisneria Stem Grove',
               type: 'plant',
-              subtitle: 'CO₂-Injected Freshwater Flora',
-              details: 'Absorbs nitrates and oxygenates the water column during photoperiod.',
+              subtitle: primaryPlant ? primaryPlant.scientific_name : 'CO₂-Injected Freshwater Flora',
+              details: primaryPlant
+                ? `${primaryPlant.health_observations || primaryPlant.care_notes} (${primaryPlant.quantity} cluster(s) logged)`
+                : 'Absorbs nitrates and oxygenates the water column during photoperiod.',
               metricLabel: 'Target NO₃',
               metricValue: '10–25 ppm',
             });
           }}
         >
           <coneGeometry args={[0.11, 1, 5]} />
-          <meshStandardMaterial color="#279b68" roughness={0.58} />
+          <meshStandardMaterial color={plantColor} roughness={0.58} />
         </instancedMesh>
       </group>
     );
   }
+
+  const coral0 = coralItems[0];
+  const coral1 = coralItems[1];
 
   return (
     <group>
@@ -451,30 +492,40 @@ export function AquascapeBiome({
         </mesh>
       ))}
 
-      {/* Reef corals (richer colonies in reef mode, subtle accent in saltwater) */}
-      {category === 'reef' && (
+      {/* Reef corals (richer colonies in reef mode, or whenever corals are logged) */}
+      {(category === 'reef' || coralItems.length > 0) && (
         <>
           <BranchingCoralCluster
             id="coral-acropora"
-            name="Purple Staghorn Acropora"
-            subtitle="Acropora cervicornis (SPS)"
-            details="High-light stony coral colony showing active white growth tips. Sensitive to alkalinity swings."
+            name={coral1 ? coral1.common_name : 'Purple Staghorn Acropora'}
+            subtitle={coral1 ? coral1.scientific_name : 'Acropora cervicornis (SPS)'}
+            details={
+              coral1
+                ? `${coral1.health_observations || coral1.care_notes} · Qty: ${coral1.quantity}`
+                : 'High-light stony coral colony showing active white growth tips. Sensitive to alkalinity swings.'
+            }
             position={[0.78, -0.02, -0.22]}
             color="#8b4fa8"
-            tipColor="#75E6DA"
+            tipColor={conditionState?.alkalinityStress === 'low' ? '#9ca3af' : '#75E6DA'}
             scale={1.08}
+            tipGlowIntensity={coralTipGlow}
             selectedId={selectedId}
             onSelect={onSelect}
           />
           <BranchingCoralCluster
             id="coral-hammer"
-            name="Emerald Hammer Coral"
-            subtitle="Fimbriaphyllia ancora (LPS)"
-            details="Flowing fleshy LPS polyps near mid-left reef shelf. Hosts clownfish nearby."
+            name={coral0 ? coral0.common_name : 'Emerald Hammer Coral'}
+            subtitle={coral0 ? coral0.scientific_name : 'Fimbriaphyllia ancora (LPS)'}
+            details={
+              coral0
+                ? `${coral0.health_observations || coral0.care_notes} · Qty: ${coral0.quantity}`
+                : 'Flowing fleshy LPS polyps near mid-left reef shelf. Hosts clownfish nearby.'
+            }
             position={[-1.25, -0.32, 0.08]}
             color="#0d7a7d"
             tipColor="#27D6C5"
             scale={0.95}
+            tipGlowIntensity={coralTipGlow}
             selectedId={selectedId}
             onSelect={onSelect}
           />
@@ -487,6 +538,7 @@ export function AquascapeBiome({
             color="#d96557"
             tipColor="#FF927E"
             scale={0.82}
+            tipGlowIntensity={coralTipGlow}
             selectedId={selectedId}
             onSelect={onSelect}
           />
@@ -499,6 +551,7 @@ export function AquascapeBiome({
             color="#087F8C"
             tipColor="#75E6DA"
             scale={0.85}
+            tipGlowIntensity={coralTipGlow}
             selectedId={selectedId}
             onSelect={onSelect}
           />
@@ -511,12 +564,21 @@ export function AquascapeBiome({
 export function AquariumEquipmentProps({
   lightMode,
   onSelect,
+  equipmentItems,
 }: {
   lightMode: 'daylight' | 'actinic' | 'moonlight';
   onSelect: (obj: Selected3DObject) => void;
+  equipmentItems?: EquipmentItem[];
 }) {
   const ledColor =
     lightMode === 'actinic' ? '#27D6C5' : lightMode === 'moonlight' ? '#3b82f6' : '#e6fbff';
+
+  const lightEq = equipmentItems?.find((e) => e.category === 'lighting');
+  const flowEq = equipmentItems?.find((e) => e.category === 'pump' || e.category === 'filter');
+  const skimmerOrDoserEq = equipmentItems?.find(
+    (e) => e.category === 'protein_skimmer' || e.category === 'dosing_pump'
+  );
+  const heaterEq = equipmentItems?.find((e) => e.category === 'heater');
 
   return (
     <group>
@@ -526,13 +588,17 @@ export function AquariumEquipmentProps({
         onClick={(e) => {
           e.stopPropagation();
           onSelect({
-            id: 'eq-led-array',
-            name: 'ReefLED Pro 160S Array',
+            id: lightEq?.id ?? 'eq-led-array',
+            name: lightEq ? lightEq.name : 'ReefLED Pro 160S Array',
             type: 'equipment',
-            subtitle: 'Programmable Marine Spectrum LED',
-            details: '185 W overhead array running 10-hour photoperiod with actinic ramp.',
-            metricLabel: 'Spectrum Mode',
-            metricValue: lightMode.charAt(0).toUpperCase() + lightMode.slice(1),
+            subtitle: lightEq ? `${lightEq.brand} · ${lightEq.model_number}` : 'Programmable Aquarium Spectrum LED',
+            details: lightEq
+              ? `${lightEq.notes || 'Lighting fixture active'} · Status: ${lightEq.status.replace('_', ' ')}`
+              : '185 W overhead array running 10-hour photoperiod with actinic ramp.',
+            metricLabel: lightEq?.wattage ? 'Power / Mode' : 'Spectrum Mode',
+            metricValue: lightEq?.wattage
+              ? `${lightEq.wattage} W · ${lightMode}`
+              : lightMode.charAt(0).toUpperCase() + lightMode.slice(1),
           });
         }}
       >
@@ -560,20 +626,22 @@ export function AquariumEquipmentProps({
         </mesh>
       </group>
 
-      {/* Left Wave Maker Pump */}
+      {/* Left Wave Maker / Filtration Flow Unit */}
       <group
         position={[-2.62, 0.52, -0.15]}
         rotation={[0, 0, -Math.PI / 2]}
         onClick={(e) => {
           e.stopPropagation();
           onSelect({
-            id: 'eq-wavemaker',
-            name: 'Gyre Circulation Wave Maker',
+            id: flowEq?.id ?? 'eq-wavemaker',
+            name: flowEq ? flowEq.name : 'Gyre Circulation Wave Maker',
             type: 'equipment',
-            subtitle: 'Variable Pulse Flow Pump',
-            details: 'Generates turbulent laminar flow across reef crests to prevent detritus settling.',
-            metricLabel: 'Flow Rate',
-            metricValue: '8,500 L/hr',
+            subtitle: flowEq ? `${flowEq.brand} · ${flowEq.category.replace('_', ' ')}` : 'Variable Pulse Flow Pump',
+            details: flowEq
+              ? `${flowEq.notes || 'Filtration & flow hardware'} · Status: ${flowEq.status.replace('_', ' ')}`
+              : 'Generates turbulent laminar flow across crests to prevent detritus settling.',
+            metricLabel: flowEq?.wattage ? 'Power Draw' : 'Flow Rate',
+            metricValue: flowEq?.wattage ? `${flowEq.wattage} W` : '8,500 L/hr',
           });
         }}
       >
@@ -583,25 +651,97 @@ export function AquariumEquipmentProps({
         </mesh>
         <mesh position={[0, 0.18, 0]}>
           <torusGeometry args={[0.14, 0.02, 8, 18]} />
-          <meshStandardMaterial color="#27D6C5" roughness={0.35} metalness={0.3} />
+          <meshStandardMaterial
+            color={flowEq?.status === 'needs_service' ? '#f59e0b' : '#27D6C5'}
+            roughness={0.35}
+            metalness={0.3}
+          />
         </mesh>
       </group>
+
+      {/* Optional Skimmer / Doser Hardware Indicator */}
+      {skimmerOrDoserEq && (
+        <group
+          position={[2.56, 0.35, -0.82]}
+          onClick={(e) => {
+            e.stopPropagation();
+            onSelect({
+              id: skimmerOrDoserEq.id,
+              name: skimmerOrDoserEq.name,
+              type: 'equipment',
+              subtitle: `${skimmerOrDoserEq.brand} · ${skimmerOrDoserEq.category.replace('_', ' ')}`,
+              details: `${skimmerOrDoserEq.notes || 'Nutrient/chemistry hardware'} · Status: ${skimmerOrDoserEq.status.replace('_', ' ')}`,
+              metricLabel: 'Hardware Status',
+              metricValue: skimmerOrDoserEq.status.replace('_', ' '),
+            });
+          }}
+        >
+          <mesh>
+            <cylinderGeometry args={[0.11, 0.13, 0.72, 12]} />
+            <meshStandardMaterial color="#0f2536" roughness={0.35} metalness={0.6} />
+          </mesh>
+          <mesh position={[0, 0.39, 0]}>
+            <cylinderGeometry args={[0.14, 0.11, 0.12, 12]} />
+            <meshStandardMaterial
+              color={skimmerOrDoserEq.status === 'needs_service' ? '#f59e0b' : '#27D6C5'}
+              emissive={skimmerOrDoserEq.status === 'needs_service' ? '#f59e0b' : '#27D6C5'}
+              emissiveIntensity={0.35}
+              roughness={0.25}
+            />
+          </mesh>
+        </group>
+      )}
+
+      {/* Optional Heater Rod Indicator */}
+      {heaterEq && (
+        <group
+          position={[-2.58, -0.35, -0.88]}
+          onClick={(e) => {
+            e.stopPropagation();
+            onSelect({
+              id: heaterEq.id,
+              name: heaterEq.name,
+              type: 'equipment',
+              subtitle: `${heaterEq.brand} · Heater`,
+              details: `${heaterEq.notes || 'Thermal regulation'} · Status: ${heaterEq.status.replace('_', ' ')}`,
+              metricLabel: 'Rating',
+              metricValue: heaterEq.wattage ? `${heaterEq.wattage} W` : 'Active',
+            });
+          }}
+        >
+          <mesh>
+            <cylinderGeometry args={[0.05, 0.05, 0.9, 10]} />
+            <meshStandardMaterial color="#182a38" roughness={0.4} metalness={0.7} />
+          </mesh>
+          <mesh position={[0, 0.36, 0]}>
+            <sphereGeometry args={[0.045, 8, 8]} />
+            <meshStandardMaterial color="#FF927E" emissive="#FF927E" emissiveIntensity={0.65} />
+          </mesh>
+        </group>
+      )}
     </group>
   );
 }
 
-export function RisingBubbles({ count = 75 }: { count?: number }) {
+export function RisingBubbles({
+  count = 75,
+  oxygenationLevel = 0.85,
+}: {
+  count?: number;
+  oxygenationLevel?: number;
+}) {
   const meshRef = useRef<THREE.InstancedMesh>(null);
+  const speedScale = 0.7 + oxygenationLevel * 0.6;
   const seeds = useMemo(() => {
     return Array.from({ length: count }, (_, i) => ({
       x: -2.25 + ((i * 43) % 450) / 100,
       yOffset: ((i * 29) % 240) / 100,
       z: -0.95 + ((i * 71) % 190) / 100,
-      speed: 0.35 + (i % 7) * 0.08,
+      speed: (0.35 + (i % 7) * 0.08) * speedScale,
       size: 0.018 + (i % 5) * 0.008,
       wobble: i * 0.7,
     }));
-  }, [count]);
+  }, [count, speedScale]);
 
   useFrame(({ clock }) => {
     if (!meshRef.current) return;

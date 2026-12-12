@@ -9,7 +9,17 @@ import {
   Tooltip,
   CartesianGrid,
 } from 'recharts';
-import { ArrowRight, Bot, CalendarClock, Droplets, Plus } from 'lucide-react';
+import {
+  ArrowRight,
+  Bot,
+  CalendarClock,
+  Droplets,
+  FlaskConical,
+  Orbit,
+  Plus,
+  QrCode,
+  ShieldAlert,
+} from 'lucide-react';
 import { useAquaTrack } from '../context/AquaTrackContext';
 import { AquariumScene3D } from '../components/three/AquariumScene3D';
 import {
@@ -18,6 +28,11 @@ import {
   getPrimaryParametersForCategory,
   PARAMETER_RANGES_BY_CATEGORY,
 } from '../data/waterChemistry';
+import {
+  analyzeEarlyWarnings,
+  computeAquariumHealthScore,
+  deriveTwinConditionState,
+} from '../utils/aquariumIntelligence';
 
 export function DashboardPage() {
   const {
@@ -28,6 +43,7 @@ export function DashboardPage() {
     livestock,
     maintenanceTasks,
     maintenanceHistory,
+    equipment,
     journalEntries,
   } = useAquaTrack();
 
@@ -54,8 +70,33 @@ export function DashboardPage() {
     () => (selectedAquarium ? maintenanceTasks.filter((t) => t.aquarium_id === selectedAquarium.id) : []),
     [maintenanceTasks, selectedAquarium]
   );
+  const tankEquipment = useMemo(
+    () => (selectedAquarium ? equipment.filter((e) => e.aquarium_id === selectedAquarium.id) : []),
+    [equipment, selectedAquarium]
+  );
   const overdueCount = tankTasks.filter((t) => t.status === 'overdue').length;
   const pendingCount = tankTasks.filter((t) => t.status !== 'completed').length;
+
+  const twinHealth = useMemo(() => {
+    if (!selectedAquarium) return null;
+    return computeAquariumHealthScore(
+      selectedAquarium,
+      tankTests,
+      tankLivestock,
+      tankTasks,
+      tankEquipment
+    );
+  }, [selectedAquarium, tankTests, tankLivestock, tankTasks, tankEquipment]);
+
+  const warningReport = useMemo(() => {
+    if (!selectedAquarium) return null;
+    return analyzeEarlyWarnings(selectedAquarium, tankTests, tankLivestock);
+  }, [selectedAquarium, tankTests, tankLivestock]);
+
+  const twinCondition = useMemo(() => {
+    if (!selectedAquarium) return undefined;
+    return deriveTwinConditionState(selectedAquarium, latestTest, tankEquipment, false);
+  }, [selectedAquarium, latestTest, tankEquipment]);
 
   const chartData = useMemo(
     () =>
@@ -188,7 +229,83 @@ export function DashboardPage() {
         category={selectedAquarium.category}
         tankName={`${selectedAquarium.name} (${selectedAquarium.volume_liters} L)`}
         heightClass="h-[430px] lg:h-[500px]"
+        conditionState={twinCondition}
+        livestockItems={tankLivestock}
+        equipmentItems={tankEquipment}
       />
+
+      {/* Aquarium Intelligence Platform Quick-Launch Strip */}
+      {twinHealth && warningReport && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          <Link
+            to="/app/digital-twin"
+            className="ocean-panel rounded-xl p-4 hover:border-[#27D6C5]/45 transition-colors flex flex-col justify-between gap-2"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium text-[#75E6DA] inline-flex items-center gap-1.5">
+                <Orbit className="w-3.5 h-3.5 text-[#27D6C5]" />
+                Digital Twin Health
+              </span>
+              <span className="font-mono tabular-nums text-sm font-bold text-[#27D6C5]">
+                {twinHealth.hasRecordedTests ? `${twinHealth.overallScore}/100` : 'N/A'}
+              </span>
+            </div>
+            <p className="text-xs text-[#F3FAFA]/80">
+              {twinHealth.grade} · What-If overlay & transparent score breakdown →
+            </p>
+          </Link>
+
+          <Link
+            to="/app/early-warning"
+            className="ocean-panel rounded-xl p-4 hover:border-[#27D6C5]/45 transition-colors flex flex-col justify-between gap-2"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium text-[#75E6DA] inline-flex items-center gap-1.5">
+                <ShieldAlert className="w-3.5 h-3.5 text-[#FF927E]" />
+                Early Warning AI
+              </span>
+              <span className="font-mono tabular-nums text-sm font-bold text-[#FF927E]">
+                {warningReport.alerts.length} alert(s)
+              </span>
+            </div>
+            <p className="text-xs text-[#F3FAFA]/80">
+              Confidence: {warningReport.overallConfidence} · {warningReport.dataPointsCount} tests analyzed →
+            </p>
+          </Link>
+
+          <Link
+            to="/app/what-if-lab"
+            className="ocean-panel rounded-xl p-4 hover:border-[#27D6C5]/45 transition-colors flex flex-col justify-between gap-2"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium text-[#75E6DA] inline-flex items-center gap-1.5">
+                <FlaskConical className="w-3.5 h-3.5 text-[#27D6C5]" />
+                Smart What-If Lab
+              </span>
+              <span className="font-mono tabular-nums text-xs text-[#27D6C5]">Sandbox</span>
+            </div>
+            <p className="text-xs text-[#F3FAFA]/80">
+              Simulate water changes, mass-balance dilution & formulas →
+            </p>
+          </Link>
+
+          <Link
+            to="/app/passport"
+            className="ocean-panel rounded-xl p-4 hover:border-[#27D6C5]/45 transition-colors flex flex-col justify-between gap-2"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium text-[#75E6DA] inline-flex items-center gap-1.5">
+                <QrCode className="w-3.5 h-3.5 text-[#27D6C5]" />
+                Aquarium Passport
+              </span>
+              <span className="font-mono text-xs text-[#27D6C5]">QR Ready</span>
+            </div>
+            <p className="text-xs text-[#F3FAFA]/80">
+              Generate read-only public QR identity & privacy toggles →
+            </p>
+          </Link>
+        </div>
+      )}
 
       {/* 4-Column Summary Metrics Row (Clean, Unboxed Internal Hierarchy) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">

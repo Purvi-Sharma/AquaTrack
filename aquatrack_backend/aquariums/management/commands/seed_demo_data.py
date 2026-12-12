@@ -114,6 +114,8 @@ class Command(BaseCommand):
                 "setup_date": datetime.date(2025, 2, 14),
                 "location": "Living Room Gallery Wall",
                 "description": "Mixed SPS & LPS rimless reef tank with sump and automated dosing.",
+                "passport_token": "aqp-coral-spire-340l",
+                "is_public_passport": True,
                 "is_demo": True,
             },
         )
@@ -129,6 +131,8 @@ class Command(BaseCommand):
                 "setup_date": datetime.date(2025, 5, 3),
                 "location": "Study Desk",
                 "description": "CO2-injected Nature Aquarium with driftwood and Cardinal Tetras.",
+                "passport_token": "aqp-kyoto-nature-180l",
+                "is_public_passport": True,
                 "is_demo": True,
             },
         )
@@ -144,6 +148,8 @@ class Command(BaseCommand):
                 "setup_date": datetime.date(2024, 11, 20),
                 "location": "Studio Lounge",
                 "description": "Fish-only marine display with live rock arches and tangs.",
+                "passport_token": "aqp-pelagic-arch-450l",
+                "is_public_passport": True,
                 "is_demo": True,
             },
         )

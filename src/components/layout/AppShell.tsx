@@ -10,16 +10,27 @@ import {
   Cpu,
   Droplets,
   Fish,
+  FlaskConical,
   GitCompare,
   LayoutDashboard,
   LogOut,
   Menu,
+  Orbit,
+  QrCode,
   Receipt,
   Settings,
+  ShieldAlert,
   Waves,
   X,
 } from 'lucide-react';
 import { useAquaTrack } from '../../context/AquaTrackContext';
+
+const INTELLIGENCE_ITEMS = [
+  { to: '/app/digital-twin', label: 'Digital Twin', icon: Orbit },
+  { to: '/app/early-warning', label: 'Early Warning', icon: ShieldAlert },
+  { to: '/app/what-if-lab', label: 'What-If Lab', icon: FlaskConical },
+  { to: '/app/passport', label: 'Passport & QR', icon: QrCode },
+];
 
 const NAV_ITEMS = [
   { to: '/app/dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -70,26 +81,56 @@ export function AppShell() {
           </Link>
         </div>
 
-        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-0.5">
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            return (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                className={({ isActive }) =>
-                  `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
-                    isActive
-                      ? 'bg-[#087F8C]/30 text-[#27D6C5]'
-                      : 'text-[#F3FAFA]/72 hover:text-[#F3FAFA] hover:bg-white/5'
-                  }`
-                }
-              >
-                <Icon className="w-4 h-4 shrink-0" />
-                <span className="truncate">{item.label}</span>
-              </NavLink>
-            );
-          })}
+        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-4">
+          <div className="space-y-0.5">
+            <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[#27D6C5]/80">
+              Intelligence Suite
+            </p>
+            {INTELLIGENCE_ITEMS.map((item) => {
+              const Icon = item.icon;
+              return (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  className={({ isActive }) =>
+                    `flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
+                      isActive
+                        ? 'bg-[#087F8C]/35 text-[#27D6C5]'
+                        : 'text-[#F3FAFA]/78 hover:text-[#F3FAFA] hover:bg-white/5'
+                    }`
+                  }
+                >
+                  <Icon className="w-4 h-4 shrink-0" />
+                  <span className="truncate">{item.label}</span>
+                </NavLink>
+              );
+            })}
+          </div>
+
+          <div className="space-y-0.5">
+            <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[#75E6DA]/60">
+              Workspace Modules
+            </p>
+            {NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
+              return (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  className={({ isActive }) =>
+                    `flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
+                      isActive
+                        ? 'bg-[#087F8C]/30 text-[#27D6C5]'
+                        : 'text-[#F3FAFA]/72 hover:text-[#F3FAFA] hover:bg-white/5'
+                    }`
+                  }
+                >
+                  <Icon className="w-4 h-4 shrink-0" />
+                  <span className="truncate">{item.label}</span>
+                </NavLink>
+              );
+            })}
+          </div>
         </nav>
 
         <div className="p-3 border-t border-[#75E6DA]/10 space-y-1">
@@ -131,25 +172,54 @@ export function AppShell() {
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
-              {NAV_ITEMS.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <NavLink
-                    key={item.to}
-                    to={item.to}
-                    onClick={() => setMobileOpen(false)}
-                    className={({ isActive }) =>
-                      `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium ${
-                        isActive ? 'bg-[#087F8C]/30 text-[#27D6C5]' : 'text-[#F3FAFA]/75 hover:bg-white/5'
-                      }`
-                    }
-                  >
-                    <Icon className="w-4 h-4 shrink-0" />
-                    <span>{item.label}</span>
-                  </NavLink>
-                );
-              })}
+            <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-4">
+              <div className="space-y-1">
+                <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[#27D6C5]/80">
+                  Intelligence Suite
+                </p>
+                {INTELLIGENCE_ITEMS.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <NavLink
+                      key={item.to}
+                      to={item.to}
+                      onClick={() => setMobileOpen(false)}
+                      className={({ isActive }) =>
+                        `flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium ${
+                          isActive ? 'bg-[#087F8C]/35 text-[#27D6C5]' : 'text-[#F3FAFA]/78 hover:bg-white/5'
+                        }`
+                      }
+                    >
+                      <Icon className="w-4 h-4 shrink-0" />
+                      <span>{item.label}</span>
+                    </NavLink>
+                  );
+                })}
+              </div>
+
+              <div className="space-y-1">
+                <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[#75E6DA]/60">
+                  Workspace Modules
+                </p>
+                {NAV_ITEMS.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <NavLink
+                      key={item.to}
+                      to={item.to}
+                      onClick={() => setMobileOpen(false)}
+                      className={({ isActive }) =>
+                        `flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium ${
+                          isActive ? 'bg-[#087F8C]/30 text-[#27D6C5]' : 'text-[#F3FAFA]/75 hover:bg-white/5'
+                        }`
+                      }
+                    >
+                      <Icon className="w-4 h-4 shrink-0" />
+                      <span>{item.label}</span>
+                    </NavLink>
+                  );
+                })}
+              </div>
             </nav>
           </aside>
         </div>

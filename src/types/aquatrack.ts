@@ -14,6 +14,16 @@ export interface UserProfile {
   date_joined: string;
 }
 
+export interface PassportPrivacySettings {
+  is_public: boolean;
+  show_water_history: boolean;
+  show_livestock: boolean;
+  show_maintenance: boolean;
+  show_equipment: boolean;
+  show_owner_name: boolean;
+  show_location: boolean;
+}
+
 export interface Aquarium {
   id: string;
   name: string;
@@ -26,6 +36,8 @@ export interface Aquarium {
   description: string;
   location: string;
   photo_url: string;
+  passport_token?: string;
+  passport_privacy?: PassportPrivacySettings;
   is_demo?: boolean;
   created_at: string;
   updated_at: string;
@@ -245,4 +257,145 @@ export interface Selected3DObject {
   details: string;
   metricLabel?: string;
   metricValue?: string;
+}
+
+export type ConfidenceLevel = 'high' | 'moderate' | 'low' | 'insufficient';
+
+export interface HealthFactorScore {
+  key: 'chemistry' | 'stability' | 'maintenance' | 'equipment';
+  label: string;
+  score: number;
+  maxScore: number;
+  status: 'optimal' | 'watch' | 'alert' | 'insufficient';
+  detail: string;
+}
+
+export interface HealthDeduction {
+  category: string;
+  points: number;
+  reason: string;
+  source: 'recorded_test' | 'historical_trend' | 'maintenance_queue' | 'equipment_registry' | 'missing_data';
+}
+
+export interface HealthScoreBreakdown {
+  overallScore: number;
+  grade: 'Optimal' | 'Stable' | 'Watch' | 'Action Needed' | 'Insufficient Data';
+  dataCompletenessPct: number;
+  confidence: ConfidenceLevel;
+  factors: HealthFactorScore[];
+  deductions: HealthDeduction[];
+  summary: string;
+  hasRecordedTests: boolean;
+}
+
+export interface TwinConditionState {
+  isSimulated: boolean;
+  ph: number | null;
+  temperatureC: number | null;
+  nitratePpm: number | null;
+  phosphatePpm: number | null;
+  alkalinityDkh: number | null;
+  salinitySg: number | null;
+  ammoniaPpm: number | null;
+  nutrientLoadIndex: number; // 0 (ultra clean) -> 1 (heavy bloom)
+  thermalStress: 'cold' | 'optimal' | 'warm' | 'unknown';
+  alkalinityStress: 'low' | 'optimal' | 'high' | 'unknown';
+  oxygenationLevel: number; // 0.35 -> 1.0 driven by circulation/skimmer equipment
+}
+
+export interface EarlyWarningAlert {
+  id: string;
+  parameterKey: WaterParameterKey;
+  parameterLabel: string;
+  severity: 'critical' | 'warning' | 'info';
+  kind: 'threshold_breach' | 'rapid_drift' | 'volatility' | 'missing_data';
+  confidence: ConfidenceLevel;
+  title: string;
+  explanation: string;
+  trendSummary: string;
+  recommendedActions: string[];
+  latestValue: number | null;
+  unit: string;
+  targetRange: string;
+}
+
+export interface ParameterTrendMetric {
+  key: WaterParameterKey;
+  label: string;
+  unit: string;
+  sampleCount: number;
+  latestValue: number | null;
+  previousValue: number | null;
+  deltaFromPrevious: number | null;
+  weeklySlope: number | null;
+  direction: 'rising' | 'falling' | 'stable' | 'insufficient_data';
+  confidence: ConfidenceLevel;
+}
+
+export interface EarlyWarningReport {
+  aquariumId: string;
+  aquariumName: string;
+  dataPointsCount: number;
+  spanDays: number;
+  overallConfidence: ConfidenceLevel;
+  sufficientHistoryForTrends: boolean;
+  alerts: EarlyWarningAlert[];
+  parameterTrends: ParameterTrendMetric[];
+  dataAvailabilityNote: string;
+}
+
+export interface WhatIfSimulationInput {
+  waterChangePct: number;
+  displacementPct: number;
+  sourceNitratePpm: number;
+  sourcePhosphatePpm: number;
+  sourceTempC: number;
+  sourceAlkalinityDkh: number;
+  sourceSalinitySg: number;
+  targetPhOverride: number | null;
+  targetTempOverride: number | null;
+  targetNitrateOverride: number | null;
+  targetAlkalinityOverride: number | null;
+  targetSalinityOverride: number | null;
+  targetPhosphateOverride: number | null;
+}
+
+export interface SimulationFormulaEntry {
+  name: string;
+  equation: string;
+  substituted: string;
+  result: string;
+  assumption: string;
+}
+
+export interface WhatIfSimulationResult {
+  grossVolumeLiters: number;
+  netVolumeLiters: number;
+  replaceVolumeLiters: number;
+  saltGrams35Ppt: number;
+  before: Record<WaterParameterKey, number | null>;
+  after: Record<WaterParameterKey, number | null>;
+  isBaselineEstimated: Record<WaterParameterKey, boolean>;
+  healthBefore: HealthScoreBreakdown;
+  healthAfter: HealthScoreBreakdown;
+  formulas: SimulationFormulaEntry[];
+  assumptions: string[];
+}
+
+export interface PublicPassportPayload {
+  passport_token: string;
+  aquarium: Pick<
+    Aquarium,
+    'id' | 'name' | 'category' | 'length_cm' | 'width_cm' | 'height_cm' | 'volume_liters' | 'setup_date' | 'description' | 'photo_url' | 'is_demo'
+  > & {
+    location?: string;
+    owner_display_name?: string;
+  };
+  privacy: PassportPrivacySettings;
+  health: HealthScoreBreakdown;
+  water_tests: WaterTestRecord[];
+  livestock: LivestockItem[];
+  maintenance_history: MaintenanceHistoryLog[];
+  equipment: EquipmentItem[];
+  generated_at: string;
 }

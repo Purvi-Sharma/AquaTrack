@@ -4,7 +4,13 @@ import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
-import { AquariumCategory, Selected3DObject } from '../../types/aquatrack';
+import {
+  AquariumCategory,
+  EquipmentItem,
+  LivestockItem,
+  Selected3DObject,
+  TwinConditionState,
+} from '../../types/aquatrack';
 import {
   AquariumEquipmentProps,
   AquascapeBiome,
@@ -219,6 +225,59 @@ function getFishForCategory(category: AquariumCategory): FishConfig[] {
   ];
 }
 
+function mapLivestockToFishConfigs(
+  category: AquariumCategory,
+  livestockItems?: LivestockItem[]
+): FishConfig[] {
+  if (!livestockItems) {
+    return getFishForCategory(category);
+  }
+  const fishEntries = livestockItems.filter((l) => l.livestock_type === 'fish');
+  if (fishEntries.length === 0) {
+    return [];
+  }
+
+  const palette = [
+    { primary: '#f97316', stripe: '#ffffff', accent: '#ea580c', pattern: 'clown' as const },
+    { primary: '#1d4ed8', stripe: '#0f172a', accent: '#facc15', pattern: 'tang' as const },
+    { primary: '#facc15', stripe: '#fef08a', accent: '#eab308', pattern: 'tang' as const },
+    { primary: '#1f536e', stripe: '#27D6C5', accent: '#FF6457', pattern: 'tetra' as const },
+    { primary: '#7e22ce', stripe: '#a855f7', accent: '#facc15', pattern: 'angel' as const },
+  ];
+
+  const configs: FishConfig[] = [];
+  fishEntries.forEach((item, idx) => {
+    const lower = `${item.common_name} ${item.scientific_name}`.toLowerCase();
+    let style = palette[idx % palette.length];
+    if (lower.includes('clown')) style = palette[0];
+    else if (lower.includes('regal') || lower.includes('hepatus')) style = palette[1];
+    else if (lower.includes('yellow tang') || lower.includes('flavescens')) style = palette[2];
+    else if (lower.includes('tetra') || lower.includes('chromis') || lower.includes('rasbora')) style = palette[3];
+    else if (lower.includes('angel') || lower.includes('gourami') || lower.includes('gramma')) style = palette[4];
+
+    const renderCount = Math.min(3, Math.max(1, item.quantity >= 6 ? 3 : item.quantity));
+    for (let copy = 0; copy < renderCount; copy++) {
+      configs.push({
+        id: `${item.id}-${copy}`,
+        name: item.common_name,
+        scientific: item.scientific_name || `${item.livestock_type} (${item.care_level})`,
+        primaryColor: style.primary,
+        stripeColor: style.stripe,
+        accentColor: style.accent,
+        pattern: style.pattern,
+        scale: lower.includes('tetra') ? 0.5 : lower.includes('tang') ? 0.88 : 0.72,
+        orbitRadiusX: 1.1 + ((idx + copy) % 4) * 0.24,
+        orbitRadiusZ: 0.48 + ((idx + copy) % 3) * 0.08,
+        baseY: -0.15 + ((idx * 2 + copy) % 5) * 0.22,
+        speed: 0.36 + ((idx + copy) % 4) * 0.06,
+        phase: idx * 1.4 + copy * 0.65,
+        notes: `${item.health_observations || item.care_notes} · Qty logged: ${item.quantity}`,
+      });
+    }
+  });
+  return configs.slice(0, 9);
+}
+
 function StudioEnvironmentRig() {
   const { gl, scene } = useThree();
   useEffect(() => {
@@ -296,6 +355,9 @@ function AquariumTankContent({
   onSelect,
   isSoftwareGl,
   showTankGlass,
+  conditionState,
+  livestockItems,
+  equipmentItems,
 }: {
   category: AquariumCategory;
   lightMode: LightMode;
@@ -304,37 +366,64 @@ function AquariumTankContent({
   onSelect: (obj: Selected3DObject) => void;
   isSoftwareGl: boolean;
   showTankGlass: boolean;
+  conditionState?: TwinConditionState;
+  livestockItems?: LivestockItem[];
+  equipmentItems?: EquipmentItem[];
 }) {
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
   const waterSurfaceRef = useRef<THREE.Mesh>(null);
   const sandTexture = useMemo(() => createSandCausticTexture(category), [category]);
-  const fishList = useMemo(() => getFishForCategory(category), [category]);
+  const fishList = useMemo(
+    () => mapLivestockToFishConfigs(category, livestockItems),
+    [category, livestockItems]
+  );
 
   useEffect(() => {
     return () => sandTexture.dispose();
   }, [sandTexture]);
 
+  const rippleFreq =
+    conditionState?.thermalStress === 'warm'
+      ? 2.1
+      : conditionState?.thermalStress === 'cold'
+      ? 0.95
+      : 1.4;
+
   useFrame(({ clock }) => {
     if (waterSurfaceRef.current) {
-      waterSurfaceRef.current.position.y = 1.38 + Math.sin(clock.getElapsedTime() * 1.4) * 0.02;
+      waterSurfaceRef.current.position.y = 1.38 + Math.sin(clock.getElapsedTime() * rippleFreq) * 0.02;
     }
   });
 
-  const bgColor =
-    lightMode === 'moonlight'
-      ? '#030d18'
-      : lightMode === 'actinic'
-      ? '#04182b'
-      : '#061B2B';
+  const nutrientLoad = conditionState?.nutrientLoadIndex ?? 0.08;
+  const bgColor = useMemo(() => {
+    const baseHex =
+      lightMode === 'moonlight'
+        ? '#030d18'
+        : lightMode === 'actinic'
+        ? '#04182b'
+        : '#061B2B';
+    if (!conditionState || nutrientLoad <= 0.15) return baseHex;
+    const baseColor = new THREE.Color(baseHex);
+    const bloomColor = new THREE.Color('#133627');
+    return `#${baseColor.lerp(bloomColor, Math.min(0.65, nutrientLoad * 0.7)).getHexString()}`;
+  }, [conditionState, lightMode, nutrientLoad]);
 
+  const fogDensity = 0.068 + nutrientLoad * 0.055;
   const keyLightColor =
     lightMode === 'actinic' ? '#38e8d8' : lightMode === 'moonlight' ? '#3b82f6' : '#e6fbff';
   const keyIntensity = lightMode === 'moonlight' ? 0.85 : lightMode === 'actinic' ? 1.5 : 2.1;
+  const thermalRimColor =
+    conditionState?.thermalStress === 'warm'
+      ? '#fb7185'
+      : conditionState?.thermalStress === 'cold'
+      ? '#38bdf8'
+      : '#FF927E';
 
   return (
     <>
       <color attach="background" args={[bgColor]} />
-      <fogExp2 attach="fog" args={[bgColor, 0.068]} />
+      <fogExp2 attach="fog" args={[bgColor, fogDensity]} />
       <StudioEnvironmentRig />
 
       {/* 3-Point Underwater Lighting Rig */}
@@ -349,7 +438,12 @@ function AquariumTankContent({
         shadow-bias={-0.0005}
       />
       <pointLight position={[-3.2, 1.5, -1.8]} intensity={1.1} color="#27D6C5" distance={12} />
-      <pointLight position={[2.8, 0.4, 2.2]} intensity={0.7} color="#FF927E" distance={10} />
+      <pointLight
+        position={[2.8, 0.4, 2.2]}
+        intensity={conditionState?.thermalStress === 'warm' ? 1.05 : 0.7}
+        color={thermalRimColor}
+        distance={10}
+      />
 
       {/* Volumetric overhead underwater light shafts */}
       {[-1.1, 0.1, 1.25].map((x, idx) => (
@@ -394,7 +488,7 @@ function AquariumTankContent({
             <meshPhysicalMaterial
               color="#75E6DA"
               transparent
-              opacity={0.08}
+              opacity={0.08 + nutrientLoad * 0.04}
               roughness={0.05}
               metalness={0.1}
               depthWrite={false}
@@ -432,10 +526,20 @@ function AquariumTankContent({
       </mesh>
 
       {/* Biome hardscape & corals/plants */}
-      <AquascapeBiome category={category} selectedId={selectedId} onSelect={onSelect} />
+      <AquascapeBiome
+        category={category}
+        selectedId={selectedId}
+        onSelect={onSelect}
+        conditionState={conditionState}
+        livestockItems={livestockItems}
+      />
 
       {/* Tank Equipment */}
-      <AquariumEquipmentProps lightMode={lightMode} onSelect={onSelect} />
+      <AquariumEquipmentProps
+        lightMode={lightMode}
+        onSelect={onSelect}
+        equipmentItems={equipmentItems}
+      />
 
       {/* Animated Tropical Fish */}
       {fishList.map((fish) => (
@@ -443,8 +547,11 @@ function AquariumTankContent({
       ))}
 
       {/* Bubbles & micro-particles */}
-      <RisingBubbles count={isSoftwareGl ? 45 : 80} />
-      <UnderwaterParticles count={isSoftwareGl ? 60 : 120} />
+      <RisingBubbles
+        count={isSoftwareGl ? 45 : 80}
+        oxygenationLevel={conditionState?.oxygenationLevel ?? 0.85}
+      />
+      <UnderwaterParticles count={isSoftwareGl ? 60 : Math.round(110 + nutrientLoad * 80)} />
 
       <OrbitControls
         ref={controlsRef}
@@ -482,6 +589,9 @@ export function AquariumScene3D({
   showTankGlass = true,
   interactive = true,
   onObjectSelect,
+  conditionState,
+  livestockItems,
+  equipmentItems,
 }: {
   category: AquariumCategory;
   tankName?: string;
@@ -490,6 +600,9 @@ export function AquariumScene3D({
   showTankGlass?: boolean;
   interactive?: boolean;
   onObjectSelect?: (obj: Selected3DObject | null) => void;
+  conditionState?: TwinConditionState;
+  livestockItems?: LivestockItem[];
+  equipmentItems?: EquipmentItem[];
 }) {
   const capabilities = useMemo(() => detectWebGLCapabilities(), []);
   const [fallback2D, setFallback2D] = useState(!capabilities.webgl);
@@ -582,6 +695,9 @@ export function AquariumScene3D({
               onSelect={handleSelect}
               isSoftwareGl={capabilities.isSoftwareGl}
               showTankGlass={showTankGlass}
+              conditionState={conditionState}
+              livestockItems={livestockItems}
+              equipmentItems={equipmentItems}
             />
           </Canvas>
         </Suspense>
@@ -590,7 +706,14 @@ export function AquariumScene3D({
       {/* Subtle top-left tank identification */}
       {tankName && showControls && (
         <div className="pointer-events-none absolute top-3.5 left-4 z-10 ocean-hud rounded-lg px-3 py-1.5">
-          <p className="text-xs font-medium text-[#F3FAFA]">{tankName}</p>
+          <div className="flex items-center gap-2">
+            <p className="text-xs font-medium text-[#F3FAFA]">{tankName}</p>
+            {conditionState && (
+              <span className="text-[10px] font-mono text-[#27D6C5]">
+                · {conditionState.isSimulated ? 'Simulated Overlay' : 'Recorded Baseline'}
+              </span>
+            )}
+          </div>
           <p className="text-[11px] text-[#75E6DA]/80">
             Drag to orbit · Scroll to zoom · Click fish, corals, or equipment
           </p>
