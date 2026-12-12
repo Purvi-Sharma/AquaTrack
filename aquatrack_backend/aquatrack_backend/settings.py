@@ -1,5 +1,6 @@
 import os
 import secrets
+import sys
 from datetime import timedelta
 from pathlib import Path
 import dj_database_url
@@ -11,10 +12,11 @@ if dotenv_path.exists():
     load_dotenv(dotenv_path, override=False)
 
 DEBUG = os.getenv("DJANGO_DEBUG", "False").lower() == "true"
+IS_COLLECTSTATIC = len(sys.argv) > 1 and sys.argv[1] == "collectstatic"
 
-# Never hardcode production secrets; fall back to an ephemeral key only during local dev
+# Never hardcode production secrets; allow ephemeral fallback only in local DEBUG or static collection
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY") or (
-    secrets.token_urlsafe(48) if DEBUG else ""
+    secrets.token_urlsafe(48) if (DEBUG or IS_COLLECTSTATIC) else ""
 )
 if not SECRET_KEY:
     raise RuntimeError("DJANGO_SECRET_KEY environment variable must be set when DEBUG is False.")
@@ -23,6 +25,23 @@ raw_allowed_hosts = os.getenv("DJANGO_ALLOWED_HOSTS") or os.getenv("DJANGO_ALLOW
     "localhost,127.0.0.1" if DEBUG else ""
 )
 ALLOWED_HOSTS = [h.strip() for h in raw_allowed_hosts.split(",") if h.strip()]
+
+RAILWAY_PUBLIC_DOMAIN = os.getenv("RAILWAY_PUBLIC_DOMAIN", "").strip()
+RAILWAY_PRIVATE_DOMAIN = os.getenv("RAILWAY_PRIVATE_DOMAIN", "").strip()
+IS_RAILWAY = bool(
+    os.getenv("RAILWAY_ENVIRONMENT")
+    or os.getenv("RAILWAY_PROJECT_ID")
+    or RAILWAY_PUBLIC_DOMAIN
+)
+for auto_host in (
+    RAILWAY_PUBLIC_DOMAIN,
+    RAILWAY_PRIVATE_DOMAIN,
+    "healthcheck.railway.app" if IS_RAILWAY else "",
+    "localhost" if IS_RAILWAY else "",
+    "127.0.0.1" if IS_RAILWAY else "",
+):
+    if auto_host and auto_host not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(auto_host)
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -137,7 +156,14 @@ STORAGES = {
 }
 
 MEDIA_URL = "/media/"
-MEDIA_ROOT = BASE_DIR / "media"
+_media_root_env = os.getenv("DJANGO_MEDIA_ROOT", "").strip()
+_railway_volume_path = os.getenv("RAILWAY_VOLUME_MOUNT_PATH", "").strip()
+if _media_root_env:
+    MEDIA_ROOT = Path(_media_root_env)
+elif _railway_volume_path:
+    MEDIA_ROOT = Path(_railway_volume_path) / "media"
+else:
+    MEDIA_ROOT = BASE_DIR / "media"
 DATA_UPLOAD_MAX_MEMORY_SIZE = 8 * 1024 * 1024  # 8 MB upload ceiling
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
@@ -176,6 +202,10 @@ CSRF_TRUSTED_ORIGINS = [
     for origin in os.getenv("CSRF_TRUSTED_ORIGINS", "").split(",")
     if origin.strip()
 ]
+if RAILWAY_PUBLIC_DOMAIN:
+    _railway_origin = f"https://{RAILWAY_PUBLIC_DOMAIN.rstrip('/')}"
+    if _railway_origin not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append(_railway_origin)
 for origin in CORS_ALLOWED_ORIGINS:
     if origin not in CSRF_TRUSTED_ORIGINS and (origin.startswith("https://") or origin.startswith("http://")):
         CSRF_TRUSTED_ORIGINS.append(origin)

@@ -1,10 +1,27 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 
+declare global {
+  interface Window {
+    __AQUATRACK_API_BASE_URL__?: string;
+  }
+}
+
+function normalizeApiUrl(rawValue: string): string {
+  const trimmed = rawValue.trim().replace(/\/+$/, '');
+  if (!trimmed || trimmed === '/') return '';
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(trimmed)
+    ? `http://${trimmed}`
+    : `https://${trimmed}`;
+}
+
 const isLocalhostRuntime =
   typeof window !== 'undefined' &&
   (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
 const isLocalDev = import.meta.env.DEV && isLocalhostRuntime;
-const rawApiUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+const runtimeInjectedUrl =
+  typeof window !== 'undefined' ? window.__AQUATRACK_API_BASE_URL__ ?? '' : '';
+const rawApiUrl = normalizeApiUrl(runtimeInjectedUrl || (import.meta.env.VITE_API_BASE_URL ?? ''));
 export const IS_API_CONFIGURED = Boolean(rawApiUrl) || isLocalDev;
 export const API_BASE_URL = rawApiUrl || (isLocalDev ? 'http://127.0.0.1:8000' : '');
 export const API_PREFIX_URL = API_BASE_URL

@@ -6,8 +6,35 @@ AquaTrack is a full-stack aquarium intelligence platform for **Freshwater**, **S
 
 ## Architecture Overview
 
-- **Frontend (`/src`)**: React 19, TypeScript, Vite, Tailwind CSS v4, React Router, Axios (in-memory JWT), Framer Motion (`motion/react`), Recharts, Three.js, React Three Fiber, Drei, and `qrcode`.
-- **Backend (`/aquatrack_backend`)**: Python 3.12+, Django 5.x, Django REST Framework, PostgreSQL (`psycopg` + `dj-database-url`), SimpleJWT (with refresh rotation & blacklisting), WhiteNoise static file serving, Gunicorn WSGI server, `drf-spectacular` Swagger/OpenAPI docs, `django-cors-headers`, and server-side Gemini AI via the official Python `google-genai` SDK.
+- **Frontend (`/src` + `/server.mjs`)**: React 19, TypeScript, Vite, Tailwind CSS v4, React Router, Axios (in-memory JWT), Framer Motion (`motion/react`), Recharts, Three.js, React Three Fiber, Drei, `qrcode`, and a lightweight Express production server (`server.mjs`) for SPA routing and `/healthz`.
+- **Backend (`/aquatrack_backend`)**: Python 3.12+, Django 5.x, Django REST Framework, PostgreSQL (`psycopg` + `dj-database-url`), SimpleJWT (with refresh rotation & blacklisting), WhiteNoise static file serving, Gunicorn WSGI server, `drf-spectacular` Swagger/OpenAPI docs, `django-cors-headers`, `/api/health/` DB+AI probe, and server-side Gemini AI via the official Python `google-genai` SDK.
+
+---
+
+## Single-Platform Deployment on Railway (1 Project, 3 Services)
+
+Host the entire stack inside **one Railway Project** with three services:
+
+| Service | Root Directory | Config File | Start Command | Healthcheck |
+| --- | --- | --- | --- | --- |
+| **`Postgres`** | Managed Railway Database | — | Managed PostgreSQL | Built-in |
+| **`aquatrack-backend`** | `aquatrack_backend` | `aquatrack_backend/railway.toml` | `gunicorn aquatrack_backend.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 120` | `/api/health/` |
+| **`aquatrack-frontend`** | `/` (repo root) | `railway.toml` | `npm run start` (`node server.mjs`) | `/healthz` |
+
+### Required Variables in Railway
+
+**On `aquatrack-backend`:**
+- `DATABASE_URL` = `${{Postgres.DATABASE_URL}}`
+- `DJANGO_SECRET_KEY` = strong random secret (never commit to git)
+- `DJANGO_DEBUG` = `False`
+- `FRONTEND_URL` = `https://${{aquatrack-frontend.RAILWAY_PUBLIC_DOMAIN}}`
+- `GEMINI_API_KEY` = your Google AI Studio API key (server-side only)
+- `GEMINI_MODEL` = `gemini-2.5-flash`
+
+*(Railway automatically sets `PORT`, `RAILWAY_PUBLIC_DOMAIN`, and `RAILWAY_PRIVATE_DOMAIN`, which `settings.py` automatically permits in `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS` along with `healthcheck.railway.app`. Database migrations run automatically via `preDeployCommand` before traffic switches.)*
+
+**On `aquatrack-frontend`:**
+- `VITE_API_BASE_URL` = `https://${{aquatrack-backend.RAILWAY_PUBLIC_DOMAIN}}`
 
 ---
 
@@ -31,11 +58,3 @@ cp .env.example .env        # Set VITE_API_BASE_URL=http://127.0.0.1:8000
 npm install
 npm run dev
 ```
-
----
-
-## Environment Configuration Notes
-
-- **Database**: Set `DATABASE_URL` for managed PostgreSQL, or leave `DATABASE_URL` unset and configure `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_HOST`, and `POSTGRES_PORT` for local PostgreSQL.
-- **Security**: Keep `DJANGO_DEBUG=False` outside local development, provide a strong `DJANGO_SECRET_KEY`, and specify explicit `DJANGO_ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS`, `CSRF_TRUSTED_ORIGINS`, and `FRONTEND_URL` values.
-- **Gemini AI**: Set `GEMINI_API_KEY` (and optional `GEMINI_MODEL`) on the Django backend only; never expose private keys in frontend `VITE_*` variables.
